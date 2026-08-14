@@ -1116,9 +1116,11 @@ function renderDetail(p) {
   document.getElementById('pdName').textContent = p.name;
   document.getElementById('pdDesc').textContent = p.desc;
   const fullInfo = document.getElementById('pdFullInfo');
-  const descKey = Object.keys(fullDescriptions).find(k => p.line && p.line.toUpperCase().includes(k)) || p.line;
-  if (fullDescriptions[descKey]) {
-    fullInfo.innerHTML = fullDescriptions[descKey];
+  const descKey = Object.keys(fullDescriptions).find(k => p.line && p.line.toUpperCase().includes(k.replace(' MONOHYDRATE','').replace('100% ','').trim())) || p.line;
+  const descKeyAlt = Object.keys(fullDescriptions).find(k => k.toUpperCase() === (p.line || '').toUpperCase());
+  const finalDescKey = descKeyAlt || descKey;
+  if (fullDescriptions[finalDescKey]) {
+    fullInfo.innerHTML = fullDescriptions[finalDescKey];
   } else {
     fullInfo.innerHTML = '';
   }
@@ -1959,13 +1961,19 @@ async function syncLiveProductData() {
 
     rows.forEach(row => {
       const expectedName = row.flavour ? `${row.name} - ${row.flavour}` : row.name;
-      let match = products.find(p => p.name === expectedName);
+      let match = products.find(p => p.name.toLowerCase().trim() === expectedName.toLowerCase().trim());
 
       if (!match) {
         // New product/flavour from Supabase — add it dynamically
+        const lineMap = {
+          'ISO Whey': 'ISO WHEY', '100% Whey': '100% WHEY',
+          'Creatine Monohydrate': 'CREATINE MONOHYDRATE', 'CREATINE': 'CREATINE MONOHYDRATE',
+          'BCAA': 'BCAA', 'Pre Workout': 'PRE WORKOUT', 'PRE WORKOUT': 'PRE WORKOUT',
+          'Multivitamin': 'MULTIVITAMIN', 'Omega 3 Fish Oil': 'OMEGA 3'
+        };
         const newProduct = {
           id: 9000 + row.id,
-          line: row.name.toUpperCase(),
+          line: lineMap[row.name] || row.name.toUpperCase(),
           category: row.category || 'OTHER',
           flavour: row.flavour || null,
           name: expectedName,
@@ -1973,7 +1981,7 @@ async function syncLiveProductData() {
           weight: row.weight || '',
           price: row.price,
           old: row.mrp,
-          stock: row.stock,
+          stock: row.stock !== null && row.stock !== undefined ? row.stock : 100,
           icon: categoryIcons[row.category] || '💊',
           bestseller: row.bestseller || false,
           sold: 0,
